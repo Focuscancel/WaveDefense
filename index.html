@@ -28,8 +28,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 <body>
 <style>
 main{display:flex;gap:16px;padding:16px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
-#wrap{position:relative;flex:1 1 640px;max-width:1500px}
-@media(min-width:1001px){#wrap{position:sticky;top:16px}}
+#wrap{position:relative;flex:1 1 640px;max-width:max(640px,min(1500px,calc((100vh - 150px)*16/9)))}
+#bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:10px;font-size:13px}
+#bar .grp,#speeds{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#bar .grp>span:first-child{color:var(--muted)}
+#bar button{font-size:13px;padding:5px 10px;min-height:34px}#bar button.on{border-color:var(--gold);color:var(--gold)}#dReset{margin-left:auto}
+@media(max-width:700px){#ov{min-height:340px}#dReset{margin-left:0}}
 #top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 #top h1{font-size:30px;color:var(--gold)}
 #top p{margin:0;font-size:13px}
@@ -106,69 +109,20 @@ kbd{background:#2a2d3a;border:1px solid #3b3f52;border-radius:4px;padding:0 5px;
 <div id="wrap">
   <div id="top">
     <h1>Wave Defense</h1>
-    <p class="muted">Feel prototype · click to cast · <kbd>P</kbd> pause · <kbd>Enter</kbd> next wave</p>
+    <p class="muted">Click to cast · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> spells · <kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>Enter</kbd> next wave</p>
+  </div>
+  <div id="bar">
+    <div class="grp" role="group" aria-label="Game speed"><span>Speed</span><span id="speeds"></span></div>
+    <div class="grp" role="group" aria-label="Jump to wave"><span>Jump to</span><button id="dW5">Wave 5</button><button id="dW10">Wave 10</button></div>
+    <div class="grp" role="group" aria-label="Season"><span>Season</span><button data-season="0">Spring</button><button data-season="1">Summer</button><button data-season="2">Autumn</button><button data-season="3">Winter</button></div>
+    <button id="dReset">Reset progress</button>
   </div>
   <canvas id="cv"></canvas>
   <div id="ov"></div>
 </div>
 
-<style>
-#panel{flex:0 1 310px;width:310px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-#panel h3{font-size:16px;color:var(--gold);margin-top:14px}
-#panel h3:first-child{margin-top:0}
-.tg{font-size:12px;color:var(--muted);margin:10px 0 2px;font-weight:600}
-.sl{display:grid;grid-template-columns:1fr 52px;gap:2px 8px;align-items:center;font-size:13px;margin:4px 0}
-.sl input{grid-column:1/3;width:100%;accent-color:var(--gold)}
-.sl output{text-align:right;color:var(--gold);font-variant-numeric:tabular-nums}
-.btns{display:flex;flex-wrap:wrap;gap:6px}
-.btns button{font-size:13px;padding:6px 10px;min-height:36px}
-.btns button.on{border-color:var(--gold);color:var(--gold)}
-textarea{width:100%;height:220px;background:#101116;color:#cfe3c8;border:1px solid var(--line);border-radius:8px;font:12px/1.4 ui-monospace,Consolas,monospace;padding:8px;margin-top:8px}
-details{margin-top:12px;font-size:13px}
-details summary{cursor:pointer;color:var(--gold);font-weight:600}
-details li{margin:4px 0}
-@media(max-width:1000px){#panel{width:100%;flex-basis:100%;max-width:1500px}}
-</style>
-<aside id="panel">
-  <h3>Tuning</h3>
-  <p class="muted" style="font-size:12.5px;margin:0">Drag while playing. HP values apply at the next wave or run.</p>
-  <div id="tuning"></div>
-  <h3>Game speed</h3>
-  <div class="btns" id="speeds"></div>
-  <h3>Debug</h3>
-  <div class="btns">
-    <button id="dGold">+100 gold</button>
-    <button id="dW5">Jump to wave 5</button>
-    <button id="dW10">Jump to wave 10</button>
-    <button data-season="0">See Spring</button>
-    <button data-season="1">See Summer</button>
-    <button data-season="2">See Autumn</button>
-    <button data-season="3">See Winter</button>
-    <button id="dS5">Jump to Summer wave 5</button>
-    <button id="dKill">Kill all</button>
-    <button id="dEss">+20 essence</button>
-    <button id="dEss2">+100 essence</button>
-    <button id="dReset">Reset progress</button>
-    <button id="dTune">Reset tuning</button>
-  </div>
-  <h3>Export to Unity</h3>
-  <div class="btns"><button id="gen" class="primary">Generate GameConfig.cs</button><button id="copy">Copy</button></div>
-  <textarea id="cs" readonly placeholder="Click Generate to turn your current slider values into a Unity ScriptableObject script."></textarea>
-  <details>
-    <summary>How this maps to Unity</summary>
-    <ul>
-      <li><b>GameManager</b> (state: Title → Wave → Shop → Assault → Victory/Defeat) → <code>GameManager.cs</code> singleton.</li>
-      <li><b>CONFIG</b> → <code>GameConfig</code> ScriptableObject (use the export above).</li>
-      <li><b>ENEMY_TYPES</b> → one <code>EnemyData</code> asset per enemy; <b>Enemy</b> logic → <code>Enemy.cs</code> on the prefab.</li>
-      <li><b>buildWave()</b> → <code>WaveSpawner.cs</code>.</li>
-      <li><b>Wall, Mage, Spearwoman</b> → scripts sharing an <code>IDamageable</code> interface.</li>
-      <li><b>Click fireball</b> → <code>ClickAttack.cs</code> using <code>Physics2D.OverlapCircleAll</code>.</li>
-      <li><b>Run / meta upgrades</b> → <code>UpgradeData</code> assets; meta saved with <code>PlayerPrefs</code> or JSON.</li>
-      <li><b>Draw order by height</b> → Transparency Sort Axis (0,1,0) on the URP Renderer 2D asset.</li>
-      <li><b>Depth scaling</b> → scale sprites slightly larger the lower they stand on screen.</li>
-    </ul>
-  </details>
-</aside>
+
+
 </main>
 
 <script>
@@ -360,7 +314,7 @@ const RUNUP=[
 // ============================================================
 let meta={essence:0,runs:0,lv:{},best:0};
 try{const m=JSON.parse(localStorage.getItem('wd_proto_meta_v4'));if(m)meta=Object.assign(meta,m)}catch(e){}
-try{const c=JSON.parse(localStorage.getItem('wd_proto_cfg_v3'));if(c)CONFIG=Object.assign({...DEFAULTS},c)}catch(e){}
+try{const c=JSON.parse(localStorage.getItem('wd_proto_cfg_v3'));if(c)CONFIG={...DEFAULTS,sfxVolume:c.sfxVolume??DEFAULTS.sfxVolume}}catch(e){}
 const save=()=>{try{localStorage.setItem('wd_proto_meta_v4',JSON.stringify(meta));localStorage.setItem('wd_proto_cfg_v3',JSON.stringify(CONFIG))}catch(e){}};
 
 // ============================================================
@@ -2014,33 +1968,12 @@ function loop(now){
 // ============================================================
 //  PANEL: tuning, speed, debug, export
 // ============================================================
-function buildTuning(){
-  $('#tuning').innerHTML=TUNING.map(t=>t.g?`<div class="tg">${t.g}</div>`:
-    `<label class="sl"><span>${t.l}</span><output id="o_${t.k}">${CONFIG[t.k]}</output><input type="range" id="t_${t.k}" min="${t.min}" max="${t.max}" step="${t.step}" value="${CONFIG[t.k]}"></label>`).join('');
-  TUNING.filter(t=>t.k).forEach(t=>{$('#t_'+t.k).oninput=ev=>{CONFIG[t.k]=+ev.target.value;$('#o_'+t.k).textContent=CONFIG[t.k];save()}});
-}
-buildTuning();
 $('#speeds').innerHTML=[0.5,1,2,3].map(s=>`<button data-s="${s}" class="${s===1?'on':''}">${s}×</button>`).join('');
 $('#speeds').querySelectorAll('button').forEach(b=>b.onclick=()=>{speed=+b.dataset.s;$('#speeds').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))});
-$('#dGold').onclick=()=>{if(run){run.gold+=100;if(state==='shop')showShop(0)}};
-function jump(n,cycle){hideOv();if(!run)newRun();run.intro=null;if(cycle!=null)run.cycle=cycle;run.enemies=[];run.queue=[];run.arrows=[];run.cine=null;run.camT=0;run.wave=n-1;startWave()}
-$('#dW5').onclick=()=>jump(5);$('#dS5').onclick=()=>jump(5,1);$('#dW10').onclick=()=>jump(10);
+function jump(n,cycle){hideOv();paused=false;if(!run||run.mage.hp<=0||state==='mageDown'||state==='defeat'||state==='meta')newRun();run.intro=null;if(cycle!=null)run.cycle=cycle;run.enemies=[];run.queue=[];run.arrows=[];run.cine=null;run.camT=0;run.wave=n-1;startWave()}
+$('#dW5').onclick=()=>jump(5);$('#dW10').onclick=()=>jump(10);
 document.querySelectorAll('[data-season]').forEach(b=>b.onclick=()=>{hideOv();jump(1,+b.dataset.season)});
-$('#dKill').onclick=()=>{if(run&&state==='wave'){run.enemies.forEach(e=>hitEnemy(e,1e9,'debug'));run.queue=[]}};
-$('#dEss2').onclick=()=>{meta.essence+=100;save();if(state==='meta')showMeta()};
-$('#dEss').onclick=()=>{meta.essence+=20;save();if(state==='meta')showMeta()};
-$('#dReset').onclick=()=>{meta={essence:0,runs:0,lv:{},best:0};save();run=null;showTitle()};
-$('#dTune').onclick=()=>{CONFIG={...DEFAULTS};save();buildTuning()};
-$('#gen').onclick=()=>{
-  const f=v=>Number.isInteger(v)?`${v}f`:`${+v.toFixed(3)}f`;
-  let out=`using UnityEngine;\n\n// Generated from the Wave Defense prototype.\n// Create the asset: right-click in Project > Create > WaveDefense > Game Config\n[CreateAssetMenu(fileName = "GameConfig", menuName = "WaveDefense/Game Config")]\npublic class GameConfig : ScriptableObject\n{\n`;
-  TUNING.forEach(t=>{out+=t.g?`\n    [Header("${t.g}")]\n`:`    [Tooltip("${t.l}")] public float ${t.k} = ${f(CONFIG[t.k])};\n`});
-  out+=`}\n\n// Enemy stats from the prototype (make one EnemyData asset each):\n`;
-  for(const[k,d]of Object.entries(ENEMY))out+=`// ${d.name}: hp ${d.hp}, speed ${d.speed}, damage ${d.dmg}, attackInterval ${d.atk}, gold ${d.gold}, magicResistMult ${d.magic}${d.boss?', boss':''}\n`;
-  $('#cs').value=out;
-};
-$('#copy').onclick=async()=>{if(!$('#cs').value)$('#gen').onclick();try{await navigator.clipboard.writeText($('#cs').value);$('#copy').textContent='Copied'}catch(e){$('#cs').select();$('#copy').textContent='Selected — press Ctrl+C'}setTimeout(()=>$('#copy').textContent='Copy',1800)};
-
+$('#dReset').onclick=()=>{if(!confirm('Erase your Essence and Warcamp upgrades and start over?'))return;paused=false;meta={essence:0,runs:0,lv:{},best:0};save();run=null;showTitle()};
 showTitle();
 requestAnimationFrame(loop);
 }
